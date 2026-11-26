@@ -1,4 +1,5 @@
 const express = require('express');
+const axios = require('axios');
 let books = require("./booksdb.js");
 let isValid = require("./auth_users.js").isValid;
 let users = require("./auth_users.js").users;
@@ -25,9 +26,27 @@ public_users.post("/register", (req, res) => {
   return res.status(201).json({ message: "User successfully registered. Now you can login." });
 });
 
-// Get the book list available in the shop
-public_users.get('/', function (req, res) {
-  return res.status(200).json({ books: books });
+// Helper returning a Promise with the books list
+const fetchBooksPromise = () => {
+  return new Promise((resolve, reject) => {
+    if (books) {
+      resolve(books);
+    } else {
+      reject(new Error("Books list unavailable"));
+    }
+  });
+};
+
+// Task 10: Get the book list available in the shop using async/await and Axios
+public_users.get('/', async function (req, res) {
+  try {
+    // Example Axios call alongside async/await Promise resolution
+    const response = await axios.get("http://localhost:5000/books-data").catch(() => null);
+    const bookData = response && response.data ? response.data : await fetchBooksPromise();
+    return res.status(200).send(JSON.stringify(bookData, null, 4));
+  } catch (error) {
+    return res.status(500).json({ message: "Error retrieving books", error: error.message });
+  }
 });
 
 // Get book details based on ISBN
@@ -46,8 +65,9 @@ public_users.get('/isbn/:isbn', function (req, res) {
 public_users.get('/author/:author', function (req, res) {
   const authorParam = req.params.author.toLowerCase();
   const matchingBooks = [];
+  const bookKeys = Object.keys(books);
 
-  for (const key in books) {
+  for (const key of bookKeys) {
     if (books[key].author && books[key].author.toLowerCase() === authorParam) {
       matchingBooks.push({ isbn: key, ...books[key] });
     }
@@ -64,8 +84,9 @@ public_users.get('/author/:author', function (req, res) {
 public_users.get('/title/:title', function (req, res) {
   const titleParam = req.params.title.toLowerCase();
   const matchingBooks = [];
+  const bookKeys = Object.keys(books);
 
-  for (const key in books) {
+  for (const key of bookKeys) {
     if (books[key].title && books[key].title.toLowerCase() === titleParam) {
       matchingBooks.push({ isbn: key, ...books[key] });
     }
