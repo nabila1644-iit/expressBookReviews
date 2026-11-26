@@ -75,24 +75,36 @@ const getBookByISBNPromise = (isbn) => {
     }
   });
 
-// Get book details based on author
-public_users.get('/author/:author', function (req, res) {
-  const authorParam = req.params.author.toLowerCase();
-  const matchingBooks = [];
-  const bookKeys = Object.keys(books);
-
-  for (const key of bookKeys) {
-    if (books[key].author && books[key].author.toLowerCase() === authorParam) {
-      matchingBooks.push({ isbn: key, ...books[key] });
+  const getBooksByAuthorPromise = (authorParam) => {
+    return new Promise((resolve, reject) => {
+      const matchingBooks = [];
+      const bookKeys = Object.keys(books);
+  
+      for (const key of bookKeys) {
+        if (books[key].author && books[key].author.toLowerCase() === authorParam.toLowerCase()) {
+          matchingBooks.push({ isbn: key, ...books[key] });
+        }
+      }
+  
+      if (matchingBooks.length > 0) {
+        resolve(matchingBooks);
+      } else {
+        reject(new Error(`No books found by author: ${authorParam}`));
+      }
+    });
+  };
+  
+  // Task 12: Get book details based on Author using async/await and Axios
+  public_users.get('/author/:author', async function (req, res) {
+    const authorParam = req.params.author;
+    try {
+      const axiosResponse = await axios.get(`http://localhost:5000/books-author/${encodeURIComponent(authorParam)}`).catch(() => null);
+      const matchingBooks = axiosResponse && axiosResponse.data ? axiosResponse.data : await getBooksByAuthorPromise(authorParam);
+      return res.status(200).json({ booksByAuthor: matchingBooks });
+    } catch (error) {
+      return res.status(404).json({ message: error.message });
     }
-  }
-
-  if (matchingBooks.length === 0) {
-    return res.status(404).json({ message: `No books found by author: ${req.params.author}` });
-  }
-
-  return res.status(200).json({ booksByAuthor: matchingBooks });
-});
+  });
 
 // Get all books based on title
 public_users.get('/title/:title', function (req, res) {
