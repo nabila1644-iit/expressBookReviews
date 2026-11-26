@@ -50,16 +50,30 @@ public_users.get('/', async function (req, res) {
 });
 
 // Get book details based on ISBN
-public_users.get('/isbn/:isbn', function (req, res) {
-  const isbn = req.params.isbn;
-  const book = books[isbn];
-
-  if (!book) {
-    return res.status(404).json({ message: `Book with ISBN ${isbn} not found.` });
-  }
-
-  return res.status(200).json(book);
-});
+// Helper returning a Promise that resolves with a book by ISBN or rejects if not found
+const getBookByISBNPromise = (isbn) => {
+    return new Promise((resolve, reject) => {
+      const book = books[isbn];
+      if (book) {
+        resolve(book);
+      } else {
+        reject(new Error(`Book with ISBN ${isbn} not found.`));
+      }
+    });
+  };
+  
+  // Task 11: Get book details based on ISBN using async/await and Axios
+  public_users.get('/isbn/:isbn', async function (req, res) {
+    const isbn = req.params.isbn;
+    try {
+      // Optional Axios call if you have a backing endpoint; falls back to Promise lookup from booksdb.js
+      const axiosResponse = await axios.get(`http://localhost:5000/books-isbn/${isbn}`).catch(() => null);
+      const book = axiosResponse && axiosResponse.data ? axiosResponse.data : await getBookByISBNPromise(isbn);
+      return res.status(200).json(book);
+    } catch (error) {
+      return res.status(404).json({ message: error.message });
+    }
+  });
 
 // Get book details based on author
 public_users.get('/author/:author', function (req, res) {
